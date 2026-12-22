@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://moazelkady14-cell.github.io/edunova/sitemap.xml
