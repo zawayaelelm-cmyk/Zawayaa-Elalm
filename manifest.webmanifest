@@ -1,0 +1,20 @@
+{
+  "name": "زوايا العلم | منصة التعليم الإلكتروني",
+  "short_name": "زوايا العلم",
+  "description": "منصة تعليمية عربية متكاملة للمناهج المصرية والسعودية والأمريكية (عربي ولغات).",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#FFFFFF",
+  "theme_color": "#EAB308",
+  "lang": "ar",
+  "dir": "rtl",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
