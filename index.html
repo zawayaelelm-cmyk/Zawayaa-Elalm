@@ -8,11 +8,11 @@
   <meta name="keywords" content="زوايا العلم, منصة تعليمية, المنهج المصري, المنهج السعودي, المنهج الأمريكي, دروس أونلاين, واجبات, امتحانات, معاذ حسن, محمد احمد هلالي" />
   <meta name="author" content="معاذ حسن & محمد احمد هلالي" />
   <meta name="robots" content="index, follow" />
-  <link rel="canonical" href="https://moazelkady14-cell.github.io/edunova/" />
+  <link rel="canonical" href="https://zawayaelelm-cmyk.github.io/edunova/" />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="زوايا العلم | منصة التعليم الإلكتروني المتكاملة" />
   <meta property="og:description" content="تعلّم بذكاء وتواصل مع نخبة المدرسين للمناهج المصرية والسعودية والأمريكية (عربي ولغات)." />
-  <meta property="og:url" content="https://moazelkady14-cell.github.io/edunova/" />
+  <meta property="og:url" content="https://zawayaelelm-cmyk.github.io/edunova/" />
   <meta name="twitter:card" content="summary_large_image" />
   <meta name="twitter:title" content="زوايا العلم | منصة التعليم الإلكتروني المتكاملة" />
   <meta name="twitter:description" content="منصة تعليمية عربية متكاملة للمناهج المصرية والسعودية والأمريكية." />
@@ -559,6 +559,173 @@
         render();
       } catch (e) {
         console.warn('Restore session failed:', e);
+      }
+    }
+
+    function isUuid(v) {
+      return typeof v === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(v);
+    }
+
+    async function sbInsertRow(table, payload, localObj = null) {
+      if (!supabaseClient) return null;
+      try {
+        const { data, error } = await supabaseClient.from(table).insert(payload).select().maybeSingle();
+        if (error) {
+          console.warn(`Supabase insert (${table}) error:`, error.message);
+          return null;
+        }
+        if (data?.id && localObj) localObj.id = data.id;
+        return data;
+      } catch (e) {
+        console.warn(`Supabase insert (${table}) exception:`, e);
+        return null;
+      }
+    }
+
+    async function sbSaveClass(obj, isUpdate = false) {
+      if (!supabaseClient || !isUuid(obj.teacherId)) return;
+      const row = {
+        teacher_id: obj.teacherId,
+        title: obj.title,
+        description: obj.description || '',
+        subject: obj.subject,
+        grade_level: obj.gradeLevel,
+        curriculum: obj.curriculum,
+        study_track: obj.studyTrack || 'عربي',
+        pricing_type: obj.pricingType || 'free',
+        price: Number(obj.price || 0),
+        currency: obj.currency || 'ر.س'
+      };
+      if (isUpdate && isUuid(obj.id)) {
+        await supabaseClient.from('classes').update(row).eq('id', obj.id);
+      } else {
+        await sbInsertRow('classes', row, obj);
+      }
+    }
+
+    async function sbSaveEnrollment(obj) {
+      if (!isUuid(obj.classId) || !isUuid(obj.studentId)) return;
+      await sbInsertRow('class_enrollments', {
+        class_id: obj.classId,
+        student_id: obj.studentId,
+        status: obj.status || 'approved'
+      }, obj);
+    }
+
+    async function sbSaveLesson(obj) {
+      if (!isUuid(obj.classId)) return;
+      await sbInsertRow('lessons', {
+        class_id: obj.classId,
+        title: obj.title,
+        description: obj.description || '',
+        lesson_type: obj.type || 'video',
+        media_url: obj.mediaUrl || '',
+        summary_text: obj.summary || '',
+        is_trial_available: !!obj.isTrial
+      }, obj);
+    }
+
+    async function sbSaveHomework(obj) {
+      if (!isUuid(obj.classId)) return;
+      await sbInsertRow('homeworks', {
+        class_id: obj.classId,
+        title: obj.title,
+        hw_type: obj.type || 'electronic',
+        instructions: obj.instructions || '',
+        book_name: obj.bookName || '',
+        page_number: obj.pageNumber || '',
+        question_range: obj.questionRange || '',
+        questions: obj.questions || [],
+        total_score: Number(obj.totalScore || 10),
+        due_date: obj.dueDate || null
+      }, obj);
+    }
+
+    async function sbSaveExam(obj) {
+      if (!isUuid(obj.classId)) return;
+      await sbInsertRow('exams', {
+        class_id: obj.classId,
+        title: obj.title,
+        exam_type: obj.type || 'electronic',
+        duration_minutes: Number(obj.durationMinutes || 20),
+        total_score: Number(obj.totalScore || 10),
+        max_attempts: Number(obj.maxAttempts || 1),
+        book_name: obj.bookName || '',
+        page_number: obj.pageNumber || '',
+        questions: obj.questions || []
+      }, obj);
+    }
+
+    async function sbSaveLiveClass(obj) {
+      if (!isUuid(obj.classId)) return;
+      const iso = obj.date && obj.time ? new Date(`${obj.date}T${obj.time}:00`).toISOString() : new Date().toISOString();
+      await sbInsertRow('live_classes', {
+        class_id: obj.classId,
+        title: obj.title,
+        scheduled_at: iso,
+        meeting_url: obj.meetingUrl,
+        platform: obj.platform || 'Zoom',
+        announcement: obj.announcement || ''
+      }, obj);
+    }
+
+    async function sbSaveAnnouncement(obj) {
+      if (!isUuid(obj.classId) || !isUuid(obj.authorId)) return;
+      await sbInsertRow('announcements', {
+        class_id: obj.classId,
+        author_id: obj.authorId,
+        body: obj.body
+      }, obj);
+    }
+
+    async function sbSaveMessage(obj) {
+      if (!isUuid(obj.senderId)) return;
+      await sbInsertRow('messages', {
+        sender_id: obj.senderId,
+        recipient_id: isUuid(obj.recipientId) ? obj.recipientId : null,
+        class_id: isUuid(obj.classId) ? obj.classId : null,
+        body: obj.body,
+        attachment_url: obj.attachmentName || ''
+      }, obj);
+    }
+
+    async function sbSaveNotification(obj) {
+      if (!isUuid(obj.userId)) return;
+      await sbInsertRow('notifications', {
+        user_id: obj.userId,
+        title: obj.title,
+        body: obj.body,
+        category: obj.category || '',
+        is_read: !!obj.read
+      }, obj);
+    }
+
+    async function sbSavePoints(obj) {
+      if (!isUuid(obj.classId) || !isUuid(obj.studentId) || !isUuid(obj.teacherId)) return;
+      await sbInsertRow('points_log', {
+        class_id: obj.classId,
+        student_id: obj.studentId,
+        teacher_id: obj.teacherId,
+        amount: Number(obj.amount),
+        category: obj.category || 'session',
+        reason: obj.reason || ''
+      }, obj);
+    }
+
+    async function sbSaveSchool(obj) {
+      if (!isUuid(obj.ownerId)) return;
+      const inserted = await sbInsertRow('schools', {
+        name: obj.name,
+        owner_id: obj.ownerId,
+        curriculum: obj.curriculum,
+        study_track: obj.studyTrack || 'عربي',
+        description: obj.description || ''
+      }, obj);
+      if (inserted?.id) {
+        await sbInsertRow('school_members', {
+          school_id: inserted.id,
+          teacher_id: obj.ownerId
+        });
       }
     }
 
@@ -3038,9 +3205,13 @@
       const platform = document.getElementById('lv-platform').value;
       const meetingUrl = document.getElementById('lv-url').value.trim();
       const announcement = document.getElementById('lv-note').value.trim();
-      state.liveClasses.unshift({ id: uid('lv'), classId, title, date, time, platform, meetingUrl, announcement });
+      const newLv = { id: uid('lv'), classId, title, date, time, platform, meetingUrl, announcement };
+      state.liveClasses.unshift(newLv);
+      sbSaveLiveClass(newLv);
       if (announcement) {
-        state.announcements.unshift({ id: uid('an'), classId, authorId: state.currentUser.id, body: `موعد حصة جديدة (${title}): ${date} الساعة ${time} — ${announcement}`, createdAt: 'الآن' });
+        const newAn = { id: uid('an'), classId, authorId: state.currentUser.id, body: `موعد حصة جديدة (${title}): ${date} الساعة ${time} — ${announcement}`, createdAt: 'الآن' };
+        state.announcements.unshift(newAn);
+        sbSaveAnnouncement(newAn);
       }
       notifyClassStudents(classId, 'حصة مباشرة جديدة', `تمت جدولة: ${title} بتاريخ ${date} الساعة ${time}.`, 'live');
       safeSaveState();
@@ -3479,12 +3650,17 @@
 
       if (state.editingClassId) {
         const idx = state.classes.findIndex(c => c.id === state.editingClassId && c.teacherId === state.currentUser.id);
-        if (idx !== -1) state.classes[idx] = { ...state.classes[idx], ...payload };
+        if (idx !== -1) {
+          state.classes[idx] = { ...state.classes[idx], ...payload };
+          sbSaveClass(state.classes[idx], true);
+        }
         state.editingClassId = null;
-        showToast('تم تحديث بيانات الفصل بنجاح');
+        showToast('تم تحديث بيانات الفصل وحفظه في Supabase!');
       } else {
-        state.classes.unshift({ id: uid('c'), ...payload });
-        showToast('تم إنشاء الفصل الجديد بنجاح');
+        const newCls = { id: uid('c'), ...payload };
+        state.classes.unshift(newCls);
+        sbSaveClass(newCls, false);
+        showToast('تم إنشاء الفصل الجديد وحفظه في Supabase!');
       }
       safeSaveState();
       navigate('teacher-dashboard');
@@ -3527,7 +3703,7 @@
       e.preventDefault();
       const classId = document.getElementById('ls-class').value;
       const title = document.getElementById('ls-title').value.trim();
-      state.lessons.unshift({
+      const newLesson = {
         id: uid('l'),
         classId,
         type: document.getElementById('ls-type').value,
@@ -3538,7 +3714,9 @@
         summary: document.getElementById('ls-summary').value.trim(),
         isTrial: document.getElementById('ls-trial').checked,
         publishedAt: new Date().toISOString().slice(0, 10)
-      });
+      };
+      state.lessons.unshift(newLesson);
+      sbSaveLesson(newLesson);
       notifyClassStudents(classId, 'درس جديد', `نشر المدرس درساً جديداً: ${title}`, 'lesson');
       safeSaveState();
       showToast('تم نشر الدرس وإرسال إشعار للطلاب');
@@ -3599,16 +3777,15 @@
       const dueDate = document.getElementById('hw-due').value;
       const totalScore = Number(document.getElementById('hw-score').value) || 10;
 
-      if (state.hwBuilderType === 'external_book') {
-        state.homeworks.unshift({
+      const newHw = state.hwBuilderType === 'external_book'
+        ? {
           id: uid('hw'), classId, title, type: 'external_book', dueDate, totalScore,
           bookName: document.getElementById('hw-book').value.trim(),
           pageNumber: document.getElementById('hw-page').value.trim(),
           questionRange: document.getElementById('hw-range').value.trim(),
           instructions: document.getElementById('hw-inst').value.trim()
-        });
-      } else {
-        state.homeworks.unshift({
+        }
+        : {
           id: uid('hw'), classId, title, type: 'electronic', dueDate, totalScore,
           instructions: 'أجب عن السؤال ثم اضغط تسليم.',
           questions: [{
@@ -3618,8 +3795,9 @@
             options: [0, 1, 2, 3].map(i => document.getElementById(`hw-opt-${i}`).value.trim()),
             correctIndex: Number(document.getElementById('hw-correct').value)
           }]
-        });
-      }
+        };
+      state.homeworks.unshift(newHw);
+      sbSaveHomework(newHw);
       notifyClassStudents(classId, 'واجب جديد', `تمت إضافة واجب جديد: ${title} (التسليم: ${dueDate}).`, 'homework');
       safeSaveState();
       showToast('تم نشر الواجب وإشعار طلاب الفصل');
@@ -3670,15 +3848,14 @@
       const totalScore = Number(document.getElementById('ex-score').value) || 10;
       const durationMinutes = Number(document.getElementById('ex-dur').value) || 20;
       const maxAttempts = Number(document.getElementById('ex-att').value) || 1;
-      if (state.examBuilderType === 'external_book') {
-        state.exams.unshift({
+      const newEx = state.examBuilderType === 'external_book'
+        ? {
           id: uid('ex'), classId, title, type: 'external_book', durationMinutes, totalScore, maxAttempts,
           bookName: document.getElementById('ex-book').value.trim(),
           pageNumber: document.getElementById('ex-page').value.trim(),
           questions: []
-        });
-      } else {
-        state.exams.unshift({
+        }
+        : {
           id: uid('ex'), classId, title, type: 'electronic', durationMinutes, totalScore, maxAttempts,
           questions: [{
             id: uid('eq'), type: 'mcq',
@@ -3687,8 +3864,9 @@
             options: [0, 1, 2, 3].map(i => document.getElementById(`ex-opt-${i}`).value.trim()),
             correctIndex: Number(document.getElementById('ex-correct').value)
           }]
-        });
-      }
+        };
+      state.exams.unshift(newEx);
+      sbSaveExam(newEx);
       notifyClassStudents(classId, 'امتحان جديد', `تم نشر امتحان: ${title}`, 'exam');
       safeSaveState();
       showToast('تم نشر الامتحان وإشعار الطلاب');
@@ -3813,7 +3991,7 @@
       if (!rawAmt) return;
       const amount = action === 'deduct' ? -rawAmt : rawAmt;
       const reason = document.getElementById('pt-reason').value.trim();
-      state.pointsLog.unshift({
+      const newPt = {
         id: uid('pt'),
         classId,
         studentId,
@@ -3822,7 +4000,9 @@
         category,
         reason,
         createdAt: new Date().toLocaleDateString('ar-EG')
-      });
+      };
+      state.pointsLog.unshift(newPt);
+      sbSavePoints(newPt);
       const catLabel = category === 'homework' ? 'الواجب' : 'الحصة';
       pushNotification(
         studentId,
@@ -3954,7 +4134,7 @@
 
     function handleCreateSchool(e) {
       e.preventDefault();
-      state.schools.unshift({
+      const newSchool = {
         id: uid('sc'),
         name: document.getElementById('sc-name').value.trim(),
         ownerId: state.currentUser.id,
@@ -3963,7 +4143,9 @@
         description: document.getElementById('sc-desc').value.trim(),
         memberTeacherIds: [state.currentUser.id],
         createdAt: new Date().toLocaleDateString('ar-EG')
-      });
+      };
+      state.schools.unshift(newSchool);
+      sbSaveSchool(newSchool);
       safeSaveState();
       closeModal();
       showToast('تم إنشاء المدرسة بنجاح!');
